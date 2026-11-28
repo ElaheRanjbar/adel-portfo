@@ -8,7 +8,7 @@ const { Database } = require('../dist/backend/src/database.js');
 const { DatabaseSync } = require('node:sqlite');
 
 test('accepts both original SVG graphics without modifying their geometry', () => {
-  for (const name of ['hero-figma.png', 'hero-design.png'])
+  for (const name of ['hero-figma.svg', 'hero-design.svg'])
     assert.doesNotThrow(() =>
       validateSvgGraphic(readFileSync(join(__dirname, '../../public/assets/portfolio', name))),
     );

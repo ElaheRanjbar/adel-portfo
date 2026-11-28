@@ -39,6 +39,16 @@
           },
           "configurations": {
             "production": {
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public"
+                }
+              ],
+              "fileReplacements": [
+                { "replace": "src/app/app.routes.ts", "with": "src/app/app.routes.production.ts" },
+                { "replace": "src/app/app.config.ts", "with": "src/app/app.config.production.ts" }
+              ],
               "budgets": [
                 {
                   "type": "initial",
@@ -67,7 +77,7 @@
               "sourceMap": true
             }
           },
-          "defaultConfiguration": "production"
+          "defaultConfiguration": "development"
         },
         "serve": {
           "builder": "@angular/build:dev-server",

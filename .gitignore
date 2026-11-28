@@ -51,4 +51,5 @@ backend/data/
 backend/dist/
 
 backend/node_modules/
+/public/generated/
 /e2e-results/

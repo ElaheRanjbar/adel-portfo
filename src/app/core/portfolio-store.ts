@@ -1,13 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { PortfolioData } from './portfolio.models';
-import { ApiClient } from './api-client';
-export interface PortfolioSnapshot {
-  data: PortfolioData;
-  revision: number;
-}
+import { PORTFOLIO_DATA_SOURCE, PortfolioSnapshot } from './portfolio-data-source';
 @Injectable({ providedIn: 'root' })
 export class PortfolioStore {
-  private readonly api = inject(ApiClient);
+  private readonly source = inject(PORTFOLIO_DATA_SOURCE);
   private readonly state = signal<PortfolioData>(null!);
   readonly data = this.state.asReadonly();
   readonly revision = signal(0);
@@ -26,7 +22,7 @@ export class PortfolioStore {
     this.loading.set(true);
     this.error.set('');
     try {
-      this.accept(await this.api.request<PortfolioSnapshot>('/portfolio'));
+      this.accept(await this.source.load());
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Could not load portfolio.');
     } finally {
@@ -40,13 +36,7 @@ export class PortfolioStore {
     if (this.saving()) throw new Error('A save is already in progress.');
     this.saving.set(true);
     try {
-      this.accept(
-        await this.api.request<PortfolioSnapshot>('/portfolio', {
-          method: 'PUT',
-          body: data,
-          revision: expected,
-        }),
-      );
+      this.accept(await this.source.save(data, expected));
     } finally {
       this.saving.set(false);
     }
@@ -54,12 +44,7 @@ export class PortfolioStore {
   async reset(expected = this.revision()): Promise<void> {
     this.saving.set(true);
     try {
-      this.accept(
-        await this.api.request<PortfolioSnapshot>('/portfolio/reset', {
-          method: 'POST',
-          revision: expected,
-        }),
-      );
+      this.accept(await this.source.reset(expected));
     } finally {
       this.saving.set(false);
     }

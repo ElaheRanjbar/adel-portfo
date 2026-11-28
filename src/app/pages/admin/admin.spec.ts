@@ -7,6 +7,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { PortfolioStore } from '../../core/portfolio-store';
 import { Admin } from './admin';
+import { ApiDataService } from '../../core/api-data.service';
+import { PORTFOLIO_DATA_SOURCE } from '../../core/portfolio-data-source';
 
 function setField(root: HTMLElement, label: string, value: string): void {
   const field = root.querySelector(`[aria-label="${label}"]`) as HTMLInputElement;
@@ -23,6 +25,7 @@ describe('Portfolio content management', () => {
         provideRouter(routes),
         MemoryPortfolioApi,
         { provide: ApiClient, useExisting: MemoryPortfolioApi },
+        { provide: PORTFOLIO_DATA_SOURCE, useClass: ApiDataService },
       ],
     });
     await TestBed.inject(PortfolioStore).load();

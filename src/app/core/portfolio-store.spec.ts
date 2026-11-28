@@ -2,11 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import { PortfolioStore } from './portfolio-store';
 import { ApiClient } from './api-client';
 import { MemoryPortfolioApi } from '../../testing/portfolio-api';
+import { ApiDataService } from './api-data.service';
+import { PORTFOLIO_DATA_SOURCE } from './portfolio-data-source';
 
 describe('Server portfolio state', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({
-      providers: [MemoryPortfolioApi, { provide: ApiClient, useExisting: MemoryPortfolioApi }],
+      providers: [
+        MemoryPortfolioApi,
+        { provide: ApiClient, useExisting: MemoryPortfolioApi },
+        { provide: PORTFOLIO_DATA_SOURCE, useClass: ApiDataService },
+      ],
     }),
   );
   it('loads published content only from the API', async () => {

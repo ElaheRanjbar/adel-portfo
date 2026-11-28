@@ -1,6 +1,6 @@
 import { SmoothScroller } from './smooth-scroller';
 import { Directive, HostBinding, HostListener, inject, input } from '@angular/core';
-import { MediaStore } from './media-store';
+import { MediaUrlResolver } from './media-url-resolver';
 import { Router } from '@angular/router';
 
 export function portfolioUrl(value: string): string {
@@ -14,7 +14,7 @@ export function portfolioUrl(value: string): string {
 @Directive({ selector: 'a[portfolioLink]' })
 export class PortfolioLink {
   private readonly router = inject(Router);
-  private readonly media = inject(MediaStore);
+  private readonly media = inject(MediaUrlResolver);
   private readonly scroller = inject(SmoothScroller);
   readonly portfolioLink = input.required<string>();
   @HostBinding('attr.href') get href(): string {

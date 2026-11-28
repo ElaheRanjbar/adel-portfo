@@ -9,6 +9,8 @@ import { PortfolioStore } from './core/portfolio-store';
 import { DEFAULT_PORTFOLIO_DATA } from './core/portfolio.data';
 import { portfolioUrl } from './core/portfolio-link';
 import { Admin } from './pages/admin/admin';
+import { ApiDataService } from './core/api-data.service';
+import { PORTFOLIO_DATA_SOURCE } from './core/portfolio-data-source';
 
 describe('Portfolio migration', () => {
   beforeEach(async () => {
@@ -18,6 +20,7 @@ describe('Portfolio migration', () => {
         provideRouter(routes),
         MemoryPortfolioApi,
         { provide: ApiClient, useExisting: MemoryPortfolioApi },
+        { provide: PORTFOLIO_DATA_SOURCE, useClass: ApiDataService },
       ],
     });
     await TestBed.inject(PortfolioStore).load();

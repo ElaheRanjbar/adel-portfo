@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { ApiClient } from './api-client';
+import { MediaUrlResolver } from './media-url-resolver';
 export interface ServerMedia {
   id: string;
   name: string;
@@ -13,6 +14,7 @@ export interface ServerMedia {
 @Injectable({ providedIn: 'root' })
 export class MediaStore {
   private readonly api = inject(ApiClient);
+  private readonly resolver = inject(MediaUrlResolver);
   private readonly names = signal<Record<string, string>>({});
   readonly error = signal('');
   readonly pending = signal(0);
@@ -24,18 +26,16 @@ export class MediaStore {
       );
       return '';
     }
-    return value || '';
+    return this.resolver.url(value);
   }
   name(value: string): string {
     return this.names()[value] || '';
   }
   reference(value: string): string {
-    return value;
+    return this.resolver.reference(value);
   }
   async resolve(value: string): Promise<string> {
-    const url = this.url(value);
-    if (!url) throw new Error('File is unavailable.');
-    return url;
+    return this.resolver.resolve(value);
   }
   async upload(file: File, kind: 'image' | 'document' | 'attachment' | 'svg'): Promise<string> {
     if (kind === 'svg' && !/\.svg$/i.test(file.name)) throw new Error('Choose an SVG file.');

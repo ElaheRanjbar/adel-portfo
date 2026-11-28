@@ -32,10 +32,19 @@ npm run api:start
 اجرای Docker پس از `npm run setup`:
 
 ```sh
-docker compose up --build
+docker compose up --build -d
 ```
 
-Compose برای اجرای محلی حالت development دارد؛ برای محیط HTTPS از `NODE_ENV=production docker compose up --build -d` استفاده کنید. دیتابیس و فایل‌ها در volume پایدار `portfolio-data` نگهداری می‌شوند. کانتینر بدون دسترسی root اجرا می‌شود.
+سایت و پنل روی `http://localhost:8080` و API روی `http://localhost:3000/api` در دسترس‌اند. فرانت‌اند با Nginx سرو می‌شود و مسیرهای `/api` را به بک‌اند می‌فرستد. بک‌اند تنظیمات لازم را از `backend/.env` می‌خواند؛ برای اولین اجرا `npm run setup` را اجرا کنید تا رمز ادمین ساخته شود. دیتابیس و فایل‌های آپلودشده در volume پایدار `portfolio-data` نگهداری می‌شوند.
+
+برای بیلد جداگانهٔ هر سرویس:
+
+```sh
+docker compose build frontend
+docker compose build backend
+```
+
+برای اجرای محیط production پشت HTTPS، `NODE_ENV=production` را تنظیم کنید و `FRONTEND_ORIGINS` را برابر origin عمومی سایت قرار دهید. هر دو Dockerfile در پوشهٔ ریشه و `backend/` هم می‌توانند جداگانه بیلد شوند؛ کانتکست بیلد هر دو، ریشهٔ پروژه است.
 
 ## مدیریت محتوا
 
@@ -90,3 +99,25 @@ npm run test:e2e
 هر دو دکمهٔ رزومه فقط فایل تنظیم‌شده در **Hero and resume → Resume** را دانلود می‌کنند. اگر فایلی تنظیم نشده باشد، صفحه جابه‌جا نمی‌شود. برای لینک فایل خارجی، سرور مقصد باید دسترسی CORS دانلود را مجاز کند؛ آپلود رزومه در پنل این محدودیت را ندارد.
 
 کلیک روی تگ پروژه، فهرست کیس‌استادی‌ها را با آدرس `/projects?tag=TAG_ID` باز می‌کند. در فهرست، از **Filter by tag** چند تگ انتخاب کنید؛ پروژه‌های دارای حداقل یکی از تگ‌ها نمایش داده می‌شوند. هر تگ با × و همه با **Clear filters** حذف می‌شوند. فیلترها در لینک و تاریخچهٔ مرورگر حفظ می‌شوند.
+
+## بیلد نسخهٔ استاتیک عمومی
+
+در محیط Local و پس از ذخیرهٔ محتوا در SQLite، نسخهٔ عمومی را با این دستور آماده کنید:
+
+```sh
+npm run build:static
+```
+
+این دستور از `PortfolioRepository` همان دیتابیس و فایل‌های رسانهٔ ارجاع‌شده را به `public/generated/` می‌سازد و سپس Angular را با تنظیم Production می‌سازد. خروجی استاتیک در `dist/adel-portfo/browser` قرار می‌گیرد. برای Export، `backend/.env` و دیتابیس/آپلودهای محلی باید در دسترس باشند؛ خروجی شامل محتوای Portfolio قابل‌نمایش و رسانه‌های استفاده‌شده است. Cloudflare باید فایل‌های خروجی آماده را دریافت کند؛ Export در Cloudflare اجرا نمی‌شود چون آن محیط به دیتابیس و آپلودهای Local دسترسی ندارد.
+
+برای فرستادن خروجی به Repository عمومی `maryamadel1999/portfo` روی `main`، GitHub CLI باید نصب و وارد حساب شده باشد:
+
+```sh
+gh auth login --hostname github.com --git-protocol https --web
+gh auth status
+npm run publish
+```
+
+`publish` ابتدا Export، Build و اعتبارسنجی را کامل می‌کند؛ سپس clone مستقل مقصد را در `~/.cache/adel-portfo-publish/portfo` به‌روز می‌کند و فقط محتویات `dist/adel-portfo/browser` را Commit و Push می‌کند. توکن در Source Code ذخیره نمی‌شود و Repository اصلی پروژه تغییر نمی‌کند.
+
+Build Production فقط routeهای عمومی را ثبت می‌کند و داده را از `/generated/portfolio.json` می‌خواند. Admin و احراز هویت در این build بارگذاری نمی‌شوند. `public/generated/` خروجی محلی و در Git نادیده گرفته می‌شود؛ آن را به Repository اصلی اضافه نکنید. اتصال و Push خودکار به Repository انتشار پس از تعیین Repository مقصد و روش احراز هویت تنظیم می‌شود.

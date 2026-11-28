@@ -1,11 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import DOMPurify from 'dompurify';
-import { MediaStore } from './media-store';
+import { MediaUrlResolver } from './media-url-resolver';
 import { CaseSection } from './portfolio.models';
 
 @Injectable({ providedIn: 'root' })
 export class RichHtml {
-  private readonly media = inject(MediaStore);
+  private readonly media = inject(MediaUrlResolver);
 
   sanitize(html: string): string {
     const clean = DOMPurify.sanitize(html, {

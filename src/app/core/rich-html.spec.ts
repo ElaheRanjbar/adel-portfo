@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { RichHtml } from './rich-html';
-import { MediaStore } from './media-store';
+import { MediaUrlResolver } from './media-url-resolver';
 
 describe('Case study HTML', () => {
   it('preserves formatting while removing scripts, event handlers, unsafe links and CSS', () => {
@@ -23,7 +23,7 @@ describe('Case study HTML', () => {
   });
 
   it('stores stable asset references and rehydrates images and downloadable attachments', async () => {
-    const media = TestBed.inject(MediaStore);
+    const media = TestBed.inject(MediaUrlResolver);
     vi.spyOn(media, 'reference').mockImplementation((url) => url.replace('blob:local-', 'asset:'));
     vi.spyOn(media, 'url').mockImplementation((id) =>
       (id || '').replace('asset:', 'blob:restored-'),

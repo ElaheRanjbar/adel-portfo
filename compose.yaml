@@ -1,16 +1,19 @@
 services:
-  portfolio:
-    build: .
-    ports:
-      - '3000:3000'
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     env_file: backend/.env
     environment:
       HOST: 0.0.0.0
       NODE_ENV: ${NODE_ENV:-development}
-      DATABASE_PATH: /app/backend/data/portfolio.sqlite
-      UPLOAD_DIR: /app/backend/data/uploads
+      DATABASE_PATH: /app/data/portfolio.sqlite
+      UPLOAD_DIR: /app/data/uploads
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
     volumes:
-      - portfolio-data:/app/backend/data
+      - portfolio-data:/app/data
+    ports:
+      - '3000:3000'
     restart: unless-stopped
     healthcheck:
       test:
@@ -23,5 +26,15 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '8080:8080'
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 volumes:
   portfolio-data:

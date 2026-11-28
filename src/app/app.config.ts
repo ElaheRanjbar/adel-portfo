@@ -12,9 +12,12 @@ import {
 import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/router';
 
 import { routes } from './app.routes';
+import { PORTFOLIO_DATA_SOURCE } from './core/portfolio-data-source';
+import { ApiDataService } from './core/api-data.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    { provide: PORTFOLIO_DATA_SOURCE, useClass: ApiDataService },
     provideBrowserGlobalErrorListeners(),
     { provide: TitleStrategy, useClass: PortfolioTitle },
     provideAppInitializer(() =>
