@@ -12,6 +12,7 @@ import {
   HttpException,
   Body,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
@@ -128,6 +129,19 @@ export class AuthService {
     });
     return { ok: true };
   }
+  changePassword(password: unknown, req: Request) {
+    if (typeof password !== 'string' || password.length < 12 || password.length > 500)
+      throw new BadRequestException('Password must be between 12 and 500 characters.');
+    const user = this.user(req);
+    if (!user) throw new UnauthorizedException('Sign in to manage the portfolio.');
+    this.db.sql
+      .prepare('UPDATE admin_users SET password_hash=? WHERE username=?')
+      .run(hashPassword(password), user.username);
+    this.db.sql
+      .prepare('DELETE FROM admin_sessions WHERE token_hash<>?')
+      .run(digest(sessionToken(req)));
+    return { ok: true };
+  }
 }
 @Injectable()
 export class AdminGuard implements CanActivate {
@@ -156,5 +170,9 @@ export class AuthController {
   @Post('logout') logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     checkWriteRequest(req);
     return this.auth.logout(req, res);
+  }
+  @UseGuards(AdminGuard)
+  @Post('password') changePassword(@Body() body: any, @Req() req: Request) {
+    return this.auth.changePassword(body?.password, req);
   }
 }

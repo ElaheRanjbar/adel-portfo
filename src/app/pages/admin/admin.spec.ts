@@ -55,6 +55,36 @@ describe('Portfolio content management', () => {
     expect(document.documentElement.style.overflow).not.toBe('hidden');
   });
 
+  it('restores the active publish Job and its logs after revisiting the admin page', async () => {
+    const api = TestBed.inject(MemoryPortfolioApi);
+    api.publishJob = {
+      id: 'job-refresh',
+      status: 'running',
+      stage: 'build',
+      startedAt: '2026-11-29T10:00:00.000Z',
+      message: 'Publishing is in progress.',
+      lastSuccessfulAt: '2026-11-28T10:00:00.000Z',
+    };
+    api.publishLogLines = ['ng build --configuration production'];
+    const harness = await RouterTestingHarness.create();
+    const admin = await harness.navigateByUrl('/admin/publish', Admin);
+    await admin.refreshPublish();
+    harness.detectChanges();
+    expect(admin.publishJob()?.id).toBe('job-refresh');
+    expect(admin.publishJob()?.status).toBe('running');
+    expect(admin.publishLogs()).toEqual(api.publishLogLines);
+    expect(harness.routeNativeElement?.textContent).toContain('در حال انتشار');
+    await harness.navigateByUrl('/admin/hero', Admin);
+    const reloaded = await harness.navigateByUrl('/admin/publish', Admin);
+    await reloaded.refreshPublish();
+    harness.detectChanges();
+    expect(reloaded.publishJob()?.id).toBe('job-refresh');
+    expect(reloaded.publishDate(reloaded.publishJob()?.lastSuccessfulAt)).not.toContain(
+      'هنوز منتشر نشده',
+    );
+    expect(api.calls).toContain('GET /admin/publish/status');
+  });
+
   it('has one Save per sidebar page and publishes all of that page without other drafts', async () => {
     const harness = await RouterTestingHarness.create();
     const admin = await harness.navigateByUrl('/admin/hero', Admin);

@@ -46,3 +46,9 @@
   width: 100%;
   cursor: pointer;
 }
+.password-panel form {
+  max-width: 520px;
+}
+.password-panel input {
+  margin-bottom: 18px;
+}

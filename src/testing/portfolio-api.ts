@@ -11,6 +11,16 @@ export class MemoryPortfolioApi extends ApiClient {
   writes = 0;
   fail = false;
   calls: string[] = [];
+  publishJob: {
+    id: string;
+    status: 'queued' | 'running' | 'succeeded' | 'failed';
+    stage: 'export' | 'build' | 'validate' | 'push' | 'complete';
+    startedAt: string;
+    finishedAt?: string;
+    lastSuccessfulAt?: string;
+    message: string;
+  } | null = null;
+  publishLogLines: string[] = [];
   override async request<T>(
     path: string,
     options: { method?: string; body?: unknown; revision?: number } = {},
@@ -19,6 +29,9 @@ export class MemoryPortfolioApi extends ApiClient {
     if (this.fail) throw new ApiError('Server unavailable.', 503);
     if (path === '/auth/session') return { user: { username: 'admin' } } as T;
     if (path === '/media') return [] as T;
+    if (path === '/admin/publish/status') return { job: this.publishJob } as T;
+    if (path.endsWith('/logs'))
+      return { jobId: this.publishJob?.id, lines: [...this.publishLogLines] } as T;
     if (options.method === 'PUT' || path === '/portfolio/reset') {
       if (options.revision !== this.revision)
         throw new ApiError('Content changed on the server.', 409);

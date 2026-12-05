@@ -3,6 +3,7 @@ import { AdminSave } from '../../shared/admin-save/admin-save';
 import { defaultBadgeImage } from '../../../../shared/floating-badges';
 import { AdminAuth } from '../../core/admin-auth';
 import { ApiError } from '../../core/api-client';
+import { ApiClient } from '../../core/api-client';
 import { PortfolioImport } from '../../core/portfolio-import';
 import { AdminHelp, AdminHelpDialog } from '../../shared/admin-help/admin-help';
 import { RichEditor } from '../../shared/rich-editor/rich-editor';
@@ -26,6 +27,16 @@ import { MediaField } from '../../shared/media-field/media-field';
 import { MediaUrl } from '../../core/media-url';
 import { TagPicker } from '../../shared/tag-picker/tag-picker';
 import { FIELDS } from './admin-fields-config';
+
+interface PublishJob {
+  id: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed';
+  stage: 'export' | 'build' | 'validate' | 'push' | 'complete';
+  startedAt: string;
+  finishedAt?: string;
+  lastSuccessfulAt?: string;
+  message: string;
+}
 
 @Component({
   selector: 'app-admin',
@@ -52,11 +63,26 @@ export class Admin implements OnDestroy {
   readonly defaultBadgeImage = defaultBadgeImage;
   readonly store = inject(PortfolioStore);
   readonly auth = inject(AdminAuth);
+  private readonly api = inject(ApiClient);
+  readonly publishJob = signal<PublishJob | null>(null);
+  readonly publishLogs = signal<string[]>([]);
+  readonly publishError = signal('');
+  readonly publishBusy = signal(false);
+  readonly publishStages: PublishJob['stage'][] = [
+    'export',
+    'build',
+    'validate',
+    'push',
+    'complete',
+  ];
   private readonly importer = inject(PortfolioImport);
   readonly importing = signal(false);
   readonly mediaLoading = signal(false);
   loginUsername = 'admin';
   loginPassword = '';
+  newAdminPassword = '';
+  passwordBusy = false;
+  passwordError = '';
   async signIn(): Promise<void> {
     await this.auth.login(this.loginUsername, this.loginPassword);
     this.loginPassword = '';
@@ -224,6 +250,16 @@ export class Admin implements OnDestroy {
       label: '⚙ Backup and reset',
       help: 'Download full backup محتوای ذخیره‌شده و فایل‌های آپلودشده را در یک فایل JSON دریافت می‌کند. Restore defaults پس از تأیید، محتوا را به نسخه اولیه برمی‌گرداند.',
     },
+    {
+      id: 'publish',
+      label: '🚀 انتشار سایت',
+      help: 'محتوای ذخیره‌شده را Export و Build می‌کند، خروجی را بررسی می‌کند و به GitHub می‌فرستد. Cloudflare پس از Push خودکار Deploy می‌کند.',
+    },
+    {
+      id: 'password',
+      label: '🔒 تغییر رمز ادمین',
+      help: 'رمز ورود پنل ادمین را تغییر دهید. رمز جدید باید حداقل ۱۲ کاراکتر باشد.',
+    },
   ];
   private toastTimer?: ReturnType<typeof setTimeout>;
   get currentProject(): ProjectCard | undefined {
@@ -241,6 +277,12 @@ export class Admin implements OnDestroy {
     effect(() => {
       if (this.auth.user() && this.tab() === 'media') void this.refreshMedia();
     });
+    effect((onCleanup) => {
+      if (!this.auth.user() || this.tab() !== 'publish') return;
+      void this.refreshPublish();
+      const timer = setInterval(() => void this.refreshPublish(), 2500);
+      onCleanup(() => clearInterval(timer));
+    });
     // Older backups may contain a listing without a matching detail record.
     for (const project of this.data.caseStudiesList) {
       this.ensureDetail(project);
@@ -249,6 +291,23 @@ export class Admin implements OnDestroy {
   }
 
   readonly editablePage = computed(() => isAdminPage(this.tab()));
+
+  async changeAdminPassword(): Promise<void> {
+    this.passwordBusy = true;
+    this.passwordError = '';
+    try {
+      await this.api.request('/auth/password', {
+        method: 'POST',
+        body: { password: this.newAdminPassword },
+      });
+      this.newAdminPassword = '';
+      this.notify('رمز ادمین با موفقیت تغییر کرد.');
+    } catch (error) {
+      this.passwordError = error instanceof Error ? error.message : 'تغییر رمز انجام نشد.';
+    } finally {
+      this.passwordBusy = false;
+    }
+  }
 
   async savePage(page: AdminPage = this.tab() as AdminPage): Promise<void> {
     if (!isAdminPage(page)) return;
@@ -381,11 +440,20 @@ export class Admin implements OnDestroy {
   }
   addContentBlock(detail: CaseStudy, type: CaseContentBlock['type']): void {
     const id = `block-${createId()}`;
-    const block: CaseContentBlock = type === 'image'
-      ? { id, type, image: '', note: '', width: 'full' }
-      : type === 'grid'
-        ? { id, type, columns: 2, images: [{ image: '', note: '' }, { image: '', note: '' }] }
-        : { id, type, title: '', text: '' };
+    const block: CaseContentBlock =
+      type === 'image'
+        ? { id, type, image: '', note: '', width: 'full' }
+        : type === 'grid'
+          ? {
+              id,
+              type,
+              columns: 2,
+              images: [
+                { image: '', note: '' },
+                { image: '', note: '' },
+              ],
+            }
+          : { id, type, title: '', text: '' };
     (detail.contentBlocks ??= []).push(block);
   }
   addGridImage(block: Extract<CaseContentBlock, { type: 'grid' }>): void {
@@ -480,6 +548,61 @@ export class Admin implements OnDestroy {
     } catch (error) {
       this.report(error);
     }
+  }
+  requestPublish(): void {
+    this.ask(
+      'انتشار سایت',
+      'محتوای ذخیره‌شده فعلی منتشر می‌شود. مطمئن هستید؟ تغییرات ذخیره‌نشده در انتشار نیستند.',
+      async () => {
+        this.publishError.set('');
+        this.publishBusy.set(true);
+        try {
+          this.publishJob.set(
+            await this.api.request<PublishJob>('/admin/publish', { method: 'POST' }),
+          );
+          await this.refreshPublish();
+        } catch (error) {
+          this.publishError.set(error instanceof Error ? error.message : 'شروع انتشار ناموفق بود.');
+          if (error instanceof ApiError && error.status === 401) this.auth.user.set(null);
+        } finally {
+          this.publishBusy.set(false);
+        }
+      },
+    );
+  }
+
+  async refreshPublish(): Promise<void> {
+    if (this.publishBusy()) return;
+    try {
+      const response = await this.api.request<{ job: PublishJob | null }>('/admin/publish/status');
+      this.publishJob.set(response.job);
+      if (response.job) {
+        const logs = await this.api.request<{ lines: string[] }>(
+          `/admin/publish/${encodeURIComponent(response.job.id)}/logs`,
+        );
+        this.publishLogs.set(logs.lines);
+      } else this.publishLogs.set([]);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) this.auth.user.set(null);
+      this.publishError.set(error instanceof Error ? error.message : 'وضعیت انتشار دریافت نشد.');
+    }
+  }
+  publishStageLabel(stage: PublishJob['stage']): string {
+    return (
+      {
+        export: 'Export محتوا و فایل‌ها',
+        build: 'Build نسخه عمومی',
+        validate: 'اعتبارسنجی خروجی',
+        push: 'Push به GitHub',
+        complete: 'تکمیل انتشار',
+      } as const
+    )[stage];
+  }
+  publishStageIndex(stage: PublishJob['stage']): number {
+    return ['export', 'build', 'validate', 'push', 'complete'].indexOf(stage);
+  }
+  publishDate(value?: string): string {
+    return value ? new Date(value).toLocaleString('fa-IR') : 'هنوز منتشر نشده';
   }
   cancelPending(): void {
     this.confirmation.set(null);

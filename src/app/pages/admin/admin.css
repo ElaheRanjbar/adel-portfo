@@ -124,8 +124,17 @@
   margin-top: 24px;
   padding-top: 24px;
 }
-.canvas-block { padding: 18px; border: 1px solid #26334a; border-radius: 14px; background: #080d17; }
-.canvas-grid-item { border-top: 1px solid #26334a; margin-top: 18px; padding-top: 12px; }
+.canvas-block {
+  padding: 18px;
+  border: 1px solid #26334a;
+  border-radius: 14px;
+  background: #080d17;
+}
+.canvas-grid-item {
+  border-top: 1px solid #26334a;
+  margin-top: 18px;
+  padding-top: 12px;
+}
 .admin-top-actions,
 .backup-actions,
 .inline-actions,
@@ -163,6 +172,102 @@
   background: #ef444426;
   color: #f87171;
   border-color: #ef44444d;
+}
+.publish-panel {
+  max-width: 820px;
+}
+.publish-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.publish-summary > div {
+  padding: 16px;
+  border: 1px solid #1e2d45;
+  border-radius: 12px;
+  background: #0e1625;
+}
+.publish-summary h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #9aa7bc;
+}
+.publish-summary p {
+  margin: 6px 0 0;
+}
+.publish-button {
+  min-width: 170px;
+  font-size: 0.95rem;
+}
+.admin-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.publish-stages {
+  list-style: none;
+  counter-reset: publish;
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 24px 0;
+}
+.publish-stages li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #899bb7;
+}
+.publish-stages li span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #34445e;
+  border-radius: 50%;
+}
+.publish-stages li.done {
+  color: #86efac;
+}
+.publish-stages li.done span {
+  background: #14532d;
+  border-color: #22c55e;
+}
+.publish-stages li.current {
+  color: #93c5fd;
+}
+.publish-stages li.current span {
+  border-color: #3b82f6;
+  color: #93c5fd;
+}
+.publish-message[data-status='failed'],
+.publish-error {
+  color: #fca5a5;
+}
+.publish-message[data-status='succeeded'] {
+  color: #86efac;
+}
+.publish-log {
+  margin-top: 24px;
+  border-top: 1px solid #1e2d45;
+  padding-top: 16px;
+}
+.publish-log summary {
+  cursor: pointer;
+  color: #93c5fd;
+}
+.publish-log pre {
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  background: #07090e;
+  border-radius: 10px;
+  color: #b8c5d8;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
 }
 .form-group {
   display: flex;

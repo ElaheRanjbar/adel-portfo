@@ -8,6 +8,8 @@
     "build:local": "ng build --configuration development",
     "build:static": "npm run export:static && ng build --configuration production",
     "test:publish": "node --test scripts/publish.test.mjs",
+    "test:admin-password-reset": "node --test scripts/reset-admin-password.test.mjs",
+    "reset:admin-password": "node scripts/reset-admin-password.mjs",
     "publish": "npm run build:static && node scripts/publish.mjs",
     "export:static": "npm --prefix backend run export:static",
     "watch": "ng build --watch --configuration development",

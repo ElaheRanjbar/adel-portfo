@@ -14,6 +14,7 @@ Object.assign(process.env, {
   FRONTEND_DIR: join(directory, 'no-frontend'),
 });
 const { bootstrap } = require('../dist/backend/src/main.js');
+const { PublishService } = require('../dist/backend/src/publish.service.js');
 let app,
   base,
   cookie = '',
@@ -57,6 +58,12 @@ test('serves complete seeded portfolio and denies anonymous writes', async () =>
   const denied = await request('/portfolio', { method: 'PUT', body: current.data });
   assert.equal(denied.response.status, 403);
   assert.equal((await request('/media')).response.status, 401);
+  assert.equal((await request('/admin/publish/status')).response.status, 401);
+  assert.equal(
+    (await request('/admin/publish', { method: 'POST', headers: { 'X-Portfolio-Request': '1' } }))
+      .response.status,
+    401,
+  );
   assert.equal((await request('/health')).json.status, 'ok');
 });
 test('requires a valid password, request header and trusted origin for sign in', async () => {
@@ -92,7 +99,73 @@ test('requires a valid password, request header and trusted origin for sign in',
   assert.match(header, /SameSite=Strict/);
   cookie = header.split(';')[0];
   assert.equal((await request('/auth/session', { admin: true })).json.user.username, 'admin');
+  const status = await request('/admin/publish/status', { admin: true });
+  assert.equal(status.response.status, 200);
+  assert.equal(status.json.job, null);
+  assert.equal(
+    (await request('/admin/publish/not-a-job/logs', { admin: true })).response.status,
+    404,
+  );
+  const environment = process.env.NODE_ENV;
+  const configuredHost = process.env.HOST;
+  process.env.NODE_ENV = 'production';
+  try {
+    assert.equal((await request('/admin/publish/status', { admin: true })).response.status, 404);
+    assert.equal(
+      (await request('/admin/publish', { method: 'POST', admin: true })).response.status,
+      404,
+    );
+    process.env.NODE_ENV = 'test';
+    process.env.HOST = '0.0.0.0';
+    assert.equal((await request('/admin/publish/status', { admin: true })).response.status, 404);
+  } finally {
+    process.env.NODE_ENV = environment;
+    process.env.HOST = configuredHost;
+  }
 });
+test('starts a publish Job for an admin, rejects overlap, and serves status and logs', async () => {
+  const service = app.get(PublishService);
+  service.statePath = join(directory, 'publish-job.json');
+  let release;
+  const waiting = new Promise((resolve) => (release = resolve));
+  const originalRun = service.run;
+  service.run = async function (job) {
+    await waiting;
+    job.status = 'succeeded';
+    job.stage = 'complete';
+    job.finishedAt = new Date().toISOString();
+    job.lastSuccessfulAt = job.finishedAt;
+    job.message = 'Published in test.';
+    this.persist();
+    this.active = false;
+  };
+  try {
+    const started = await request('/admin/publish', { method: 'POST', admin: true });
+    assert.equal(started.response.status, 201);
+    assert.ok(started.json.id);
+    assert.equal(started.json.status, 'queued');
+    assert.equal(
+      (await request('/admin/publish', { method: 'POST', admin: true })).response.status,
+      409,
+    );
+    const status = await request('/admin/publish/status', { admin: true });
+    assert.equal(status.json.job.id, started.json.id);
+    const logs = await request(`/admin/publish/${started.json.id}/logs`, { admin: true });
+    assert.equal(logs.response.status, 200);
+    assert.deepEqual(logs.json.lines, []);
+    release();
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (service.status().status === 'succeeded') break;
+    }
+    assert.equal(service.status().status, 'succeeded');
+    assert.ok(service.status().lastSuccessfulAt);
+  } finally {
+    release();
+    service.run = originalRun;
+  }
+});
+
 test('persists all editor fields atomically with relations, order and server HTML sanitization', async () => {
   const data = structuredClone(current.data);
   data.hero.name = 'API persisted name';
