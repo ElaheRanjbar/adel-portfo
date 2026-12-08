@@ -88,14 +88,34 @@ export class Database implements OnModuleDestroy {
     }
     if (!this.sql.prepare('SELECT 1 FROM migrations WHERE version=4').get()) {
       this.transaction(() => {
-        this.sql.exec("ALTER TABLE case_studies ADD COLUMN gallery TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(gallery))");
+        this.sql.exec(
+          "ALTER TABLE case_studies ADD COLUMN gallery TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(gallery))",
+        );
         this.sql.prepare('INSERT INTO migrations(version) VALUES(4)').run();
       });
     }
     if (!this.sql.prepare('SELECT 1 FROM migrations WHERE version=5').get()) {
       this.transaction(() => {
-        this.sql.exec("ALTER TABLE case_studies ADD COLUMN content_blocks TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(content_blocks))");
+        this.sql.exec(
+          "ALTER TABLE case_studies ADD COLUMN content_blocks TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(content_blocks))",
+        );
         this.sql.prepare('INSERT INTO migrations(version) VALUES(5)').run();
+      });
+    }
+    if (!this.sql.prepare('SELECT 1 FROM migrations WHERE version=6').get()) {
+      this.transaction(() => {
+        this.sql.exec(
+          "ALTER TABLE case_sections ADD COLUMN gallery TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(gallery)); ALTER TABLE case_sections ADD COLUMN content_blocks TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(content_blocks))",
+        );
+        this.sql.prepare('INSERT INTO migrations(version) VALUES(6)').run();
+      });
+    }
+    if (!this.sql.prepare('SELECT 1 FROM migrations WHERE version=7').get()) {
+      this.transaction(() => {
+        this.sql.exec(
+          'ALTER TABLE case_sections ADD COLUMN content_order TEXT NOT NULL DEFAULT \'["slider","editor"]\' CHECK(json_valid(content_order))',
+        );
+        this.sql.prepare('INSERT INTO migrations(version) VALUES(7)').run();
       });
     }
   }

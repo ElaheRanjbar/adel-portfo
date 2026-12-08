@@ -1,3 +1,4 @@
+import { TEXT_COLOR } from '../../shared/text-color';
 import sanitize from 'sanitize-html';
 import type { PortfolioData } from '../../shared/portfolio.models';
 
@@ -15,6 +16,7 @@ const options: sanitize.IOptions = {
   allowProtocolRelative: false,
   allowedStyles: {
     '*': {
+      color: [TEXT_COLOR],
       'text-align': [/^(left|right|center|justify|start|end)$/],
       width: [dimension],
       height: [dimension],

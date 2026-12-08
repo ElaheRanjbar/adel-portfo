@@ -1,3 +1,4 @@
+import { migrateCaseSections } from '../../../shared/portfolio-content';
 import { DEFAULT_FLOATING_BADGES } from '../../../shared/floating-badges';
 import { createId } from './create-id';
 import { DEFAULT_PORTFOLIO_DATA } from './portfolio.data';
@@ -53,8 +54,7 @@ export function normalizePortfolio(value: Partial<PortfolioData> = {}): Portfoli
     }
   }
   for (const detail of Object.values(data.detailedCaseStudies)) {
-    detail.gallery ??= [];
-    detail.contentBlocks ??= [];
+    migrateCaseSections(detail);
     for (const section of detail.sections) {
       section.paragraphs ??= [];
       section.subsections ??= [];

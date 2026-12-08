@@ -462,7 +462,7 @@ export const FIELDS = {
     {
       key: 'link',
       label: 'Link',
-      help: 'آدرس مقصد پلتفرم را وارد کنید. برای ایمیل از mailto: و برای وب‌سایت از آدرس کامل https:// استفاده کنید.',
+      help: 'ایمیل یا آدرس شبکه اجتماعی را وارد کنید؛ مثلاً name@example.com یا linkedin.com/in/name. پیشوند mailto: یا https:// خودکار اضافه می‌شود.',
     },
     {
       key: 'icon',

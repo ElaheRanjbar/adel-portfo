@@ -1,6 +1,11 @@
 <app-site-header />
 @if (project(); as project) {
-  <main class="container project-detail-container">
+  <main
+    class="container project-detail-container"
+    (click)="openImage($event)"
+    (keydown.enter)="openImage($event)"
+    (keydown.space)="openImage($event)"
+  >
     <section class="detail-hero">
       <div>
         <div class="detail-tags-row">
@@ -26,40 +31,6 @@
         </div>
       }
     </div>
-    @for (block of project.contentBlocks || []; track block.id) {
-      @if (block.type === 'image') {
-        @if (block.image) {
-          <figure class="case-canvas-image" [class.width-wide]="block.width === 'wide'" [class.width-half]="block.width === 'half'">
-            <img [src]="block.image | mediaUrl" [alt]="block.note || project.title" loading="lazy" />
-            @if (block.note) { <figcaption>{{ block.note }}</figcaption> }
-          </figure>
-        }
-      } @else if (block.type === 'grid') {
-        <div class="case-photo-grid" [class.columns-three]="block.columns === 3">
-          @for (item of block.images; track $index) {
-            @if (item.image) { <figure><img [src]="item.image | mediaUrl" [alt]="item.note || project.title" loading="lazy" />@if (item.note) { <figcaption>{{ item.note }}</figcaption> }</figure> }
-          }
-        </div>
-      } @else {
-        <section class="case-canvas-text">@if (block.title) { <h2>{{ block.title }}</h2> }<p>{{ block.text }}</p></section>
-      }
-    }
-    @if (gallerySlides().length) {
-      <section class="case-gallery" aria-label="Case study image slider">
-        @let slides = gallerySlides();
-        @if (slides[activeSlide()]; as slide) {
-          <div class="case-gallery-frame">
-            <img [src]="slide.image | mediaUrl" [alt]="slide.caption || project.title" />
-            <button type="button" class="gallery-arrow gallery-prev" (click)="slideBy(-1)" aria-label="Previous image">‹</button>
-            <button type="button" class="gallery-arrow gallery-next" (click)="slideBy(1)" aria-label="Next image">›</button>
-          </div>
-          @if (slide.caption) { <p class="gallery-caption">{{ slide.caption }}</p> }
-          <div class="gallery-dots" aria-label="Choose image">
-            @for (item of slides; track $index) { <button type="button" [class.active]="$index === activeSlide()" (click)="activeSlide.set($index)" [attr.aria-label]="'Show image ' + ($index + 1)"></button> }
-          </div>
-        }
-      </section>
-    }
     <div class="detail-body-grid">
       <aside class="detail-sidebar">
         <div class="sidebar-nav-title">{{ store.data().content.overviewTitle }}</div>
@@ -85,42 +56,90 @@
               !section.title &&
               !section.html &&
               !section.paragraphs?.length &&
-              !section.subsections?.length
+              !section.subsections?.length &&
+              !section.gallery?.length
             "
           >
             @if (section.title) {
               <h2>{{ section.title }}</h2>
             }
-            @if (section.html !== undefined) {
-              <app-rich-content [html]="section.html" />
-            } @else {
-              @if (section.quote && section.quoteFirst) {
-                <blockquote class="narrative-quote">{{ section.quote }}</blockquote>
-              }
-              @for (paragraph of section.paragraphs; track $index) {
-                <p>{{ paragraph }}</p>
-              }
-              @if (section.quote && !section.quoteFirst) {
-                <blockquote class="narrative-quote">{{ section.quote }}</blockquote>
-              }
-              @for (sub of section.subsections; track $index) {
-                @if (sub.heading) {
-                  <h3>{{ sub.heading }}</h3>
+            @for (part of sectionOrder(section); track part) {
+              @if (part === 'slider') {
+                @if (gallerySlides(section).length) {
+                  <section class="case-gallery" aria-label="Case study image slider">
+                    @let slides = gallerySlides(section);
+                    @if (slides[slideIndex(section)]; as slide) {
+                      <div class="case-gallery-frame">
+                        <img
+                          [src]="slide.image | mediaUrl"
+                          [alt]="slide.caption || project.title"
+                        />
+                        <button
+                          type="button"
+                          class="gallery-arrow gallery-prev"
+                          (click)="slideBy(section, -1)"
+                          aria-label="Previous image"
+                        >
+                          ‹
+                        </button>
+                        <button
+                          type="button"
+                          class="gallery-arrow gallery-next"
+                          (click)="slideBy(section, 1)"
+                          aria-label="Next image"
+                        >
+                          ›
+                        </button>
+                      </div>
+                      @if (slide.caption) {
+                        <p class="gallery-caption">{{ slide.caption }}</p>
+                      }
+                      <div class="gallery-dots" aria-label="Choose image">
+                        @for (item of slides; track $index) {
+                          <button
+                            type="button"
+                            [class.active]="$index === slideIndex(section)"
+                            (click)="setSlide(section, $index)"
+                            [attr.aria-label]="'Show image ' + ($index + 1)"
+                          ></button>
+                        }
+                      </div>
+                    }
+                  </section>
                 }
-                @if (sub.text) {
-                  <p>{{ sub.text }}</p>
-                }
-                <div class="showcase-image-box">
-                  @if (sub.image) {
-                    <img
-                      [src]="sub.image | mediaUrl"
-                      [alt]="sub.heading || section.title"
-                      loading="lazy"
-                    />
+              } @else {
+                @if (section.html !== undefined) {
+                  <app-rich-content [html]="section.html" />
+                } @else {
+                  @if (section.quote && section.quoteFirst) {
+                    <blockquote class="narrative-quote">{{ section.quote }}</blockquote>
                   }
-                </div>
-                @if (sub.caption) {
-                  <p class="showcase-caption">{{ sub.caption }}</p>
+                  @for (paragraph of section.paragraphs; track $index) {
+                    <p>{{ paragraph }}</p>
+                  }
+                  @if (section.quote && !section.quoteFirst) {
+                    <blockquote class="narrative-quote">{{ section.quote }}</blockquote>
+                  }
+                  @for (sub of section.subsections; track $index) {
+                    @if (sub.heading) {
+                      <h3>{{ sub.heading }}</h3>
+                    }
+                    @if (sub.text) {
+                      <p>{{ sub.text }}</p>
+                    }
+                    <div class="showcase-image-box">
+                      @if (sub.image) {
+                        <img
+                          [src]="sub.image | mediaUrl"
+                          [alt]="sub.heading || section.title"
+                          loading="lazy"
+                        />
+                      }
+                    </div>
+                    @if (sub.caption) {
+                      <p class="showcase-caption">{{ sub.caption }}</p>
+                    }
+                  }
                 }
               }
             }
@@ -160,3 +179,21 @@
   </main>
 }
 <app-site-footer [tallBottom]="true" />
+
+<dialog
+  #imageDialog
+  class="photo-dialog"
+  aria-label="Case study image"
+  (close)="restoreScrolling()"
+  (click)="closeImage()"
+>
+  <button type="button" class="photo-close" aria-label="Close image" (click)="closeImage()">
+    ×
+  </button>
+  @if (expandedImage(); as image) {
+    <img [src]="image.src" [alt]="image.caption" />
+    @if (image.caption) {
+      <p class="photo-dialog-caption">{{ image.caption }}</p>
+    }
+  }
+</dialog>

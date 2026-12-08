@@ -124,16 +124,48 @@
   margin-top: 24px;
   padding-top: 24px;
 }
-.canvas-block {
-  padding: 18px;
-  border: 1px solid #26334a;
-  border-radius: 14px;
-  background: #080d17;
+.section-accordion {
+  padding-top: 16px;
+  margin-top: 16px;
 }
-.canvas-grid-item {
-  border-top: 1px solid #26334a;
-  margin-top: 18px;
-  padding-top: 12px;
+.section-accordion > .panel-header {
+  margin-bottom: 0;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+  padding: 14px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-weight: 600;
+}
+.section-toggle span:first-child {
+  overflow-wrap: anywhere;
+}
+.section-accordion-body {
+  padding-top: 20px;
+}
+@media (max-width: 600px) {
+  .section-accordion > .panel-header {
+    flex-wrap: wrap;
+  }
+  .section-toggle {
+    flex-basis: 100%;
+  }
+  .section-accordion > .panel-header > .inline-actions {
+    margin-left: auto;
+  }
+  .section-accordion-body > .editor-panel {
+    padding: 16px;
+  }
 }
 .admin-top-actions,
 .backup-actions,

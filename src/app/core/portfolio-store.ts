@@ -1,3 +1,4 @@
+import { migrateCaseSections } from '../../../shared/portfolio-content';
 import { Injectable, inject, signal } from '@angular/core';
 import { PortfolioData } from './portfolio.models';
 import { PORTFOLIO_DATA_SOURCE, PortfolioSnapshot } from './portfolio-data-source';
@@ -14,6 +15,8 @@ export class PortfolioStore {
   private accept(snapshot: PortfolioSnapshot): void {
     if (!snapshot.data?.hero || !snapshot.data?.header || !Number.isInteger(snapshot.revision))
       throw new Error('The server returned invalid portfolio content.');
+    for (const detail of Object.values(snapshot.data.detailedCaseStudies))
+      migrateCaseSections(detail);
     this.state.set(snapshot.data);
     this.revision.set(snapshot.revision);
     this.loaded.set(true);

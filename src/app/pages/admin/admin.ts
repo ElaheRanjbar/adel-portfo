@@ -1,3 +1,4 @@
+import { sectionOrder } from '../../../../shared/portfolio-content';
 import { pageSnapshot, reconcilePage, isAdminPage, AdminPage } from '../../core/admin-page-save';
 import { AdminSave } from '../../shared/admin-save/admin-save';
 import { defaultBadgeImage } from '../../../../shared/floating-badges';
@@ -20,7 +21,7 @@ import { AdminEditor } from '../../core/admin-editor';
 import { MediaStore } from '../../core/media-store';
 import { PortfolioLink } from '../../core/portfolio-link';
 import { tagCollections } from '../../core/portfolio-normalize';
-import { CaseContentBlock, CaseStudy, ProjectCard } from '../../core/portfolio.models';
+import { CaseSection, CaseStudy, ProjectCard } from '../../core/portfolio.models';
 import { AdminFields } from '../../shared/admin-fields/admin-fields';
 import { AdminCollection } from '../../shared/admin-collection/admin-collection';
 import { MediaField } from '../../shared/media-field/media-field';
@@ -174,6 +175,8 @@ export class Admin implements OnDestroy {
   private confirmationAction?: () => void | Promise<void>;
   readonly richHtml = inject(RichHtml);
   readonly editingSection = signal('');
+  readonly expandedSection = signal<CaseSection | null>(null);
+  readonly sectionOrder = sectionOrder;
   readonly selectedId = signal('');
   readonly exporting = signal(false);
   readonly fields = FIELDS;
@@ -340,6 +343,12 @@ export class Admin implements OnDestroy {
       }
       await this.store.save(candidate, this.editor.revision);
       reconcilePage(this.data, previous, candidate, this.store.data());
+      const expanded = this.expandedSection();
+      if (expanded) {
+        this.expandedSection.set(
+          this.currentDetail?.sections.find((section) => section.id === expanded.id) || null,
+        );
+      }
       this.editor.revision = this.store.revision();
       if (page === 'projects' || page === 'home-projects') {
         for (const [id, featured] of featuredChanges)
@@ -429,35 +438,25 @@ export class Admin implements OnDestroy {
     });
   }
 
+  toggleSection(section: CaseSection): void {
+    this.expandedSection.update((current) => (current === section ? null : section));
+  }
   addSection(detail: CaseStudy): void {
-    detail.sections.push({
+    const section: CaseSection = {
       id: `section-${createId()}`,
       title: 'New section',
+      gallery: [],
+      contentOrder: ['editor', 'slider'],
       paragraphs: [],
       quote: '',
       subsections: [],
-    });
+    };
+    detail.sections.push(section);
+    this.expandedSection.set(section);
   }
-  addContentBlock(detail: CaseStudy, type: CaseContentBlock['type']): void {
-    const id = `block-${createId()}`;
-    const block: CaseContentBlock =
-      type === 'image'
-        ? { id, type, image: '', note: '', width: 'full' }
-        : type === 'grid'
-          ? {
-              id,
-              type,
-              columns: 2,
-              images: [
-                { image: '', note: '' },
-                { image: '', note: '' },
-              ],
-            }
-          : { id, type, title: '', text: '' };
-    (detail.contentBlocks ??= []).push(block);
-  }
-  addGridImage(block: Extract<CaseContentBlock, { type: 'grid' }>): void {
-    block.images.push({ image: '', note: '' });
+  moveSectionPart(section: CaseSection, index: number, direction: number): void {
+    section.contentOrder = [...sectionOrder(section)];
+    this.move(section.contentOrder, index, direction);
   }
   move<T>(items: T[], index: number, direction: number): void {
     const target = index + direction;
@@ -633,11 +632,11 @@ export class Admin implements OnDestroy {
         sections: [],
       };
     for (const section of this.data.detailedCaseStudies[project.id].sections) {
+      section.gallery ??= [];
+
       section.paragraphs ??= [];
       section.subsections ??= [];
     }
-    this.data.detailedCaseStudies[project.id].gallery ??= [];
-    this.data.detailedCaseStudies[project.id].contentBlocks ??= [];
   }
   private targetId(link?: string): string | null {
     return link ? new URL(link, 'https://portfolio.local').searchParams.get('id') : null;

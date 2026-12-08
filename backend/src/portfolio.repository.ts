@@ -1,3 +1,4 @@
+import { migrateCaseSections } from '../../shared/portfolio-content';
 import { sanitizePortfolio } from './content-sanitizer';
 import { Injectable, ConflictException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -226,6 +227,9 @@ export class PortfolioRepository {
       }));
       detail.sections = this.rows('case_sections', 'WHERE case_id=?', id).map((section) => ({
         id: section.id,
+        gallery: JSON.parse(section.gallery || '[]'),
+        contentOrder: JSON.parse(section.content_order),
+        contentBlocks: JSON.parse(section.content_blocks || '[]'),
         ...this.decode(section, {
           title: 'title',
           navTitle: 'nav_title',
@@ -254,6 +258,7 @@ export class PortfolioRepository {
           ...this.decode(next, nextFields),
           tags: this.tags('next_project_tags', id),
         };
+      migrateCaseSections(detail);
       data.detailedCaseStudies[id] = detail;
     }
     return data;
@@ -326,7 +331,16 @@ export class PortfolioRepository {
         this.writeTags('home_project_tags', project.id, project.tags);
       });
       for (const [id, detail] of Object.entries(data.detailedCaseStudies)) {
-        this.insert('case_studies', { ...detail, gallery: JSON.stringify(detail.gallery || []), contentBlocks: JSON.stringify(detail.contentBlocks || []) }, caseFields, { id });
+        this.insert(
+          'case_studies',
+          {
+            ...detail,
+            gallery: JSON.stringify(detail.gallery || []),
+            contentBlocks: JSON.stringify(detail.contentBlocks || []),
+          },
+          caseFields,
+          { id },
+        );
         this.writeTags('case_tags', id, detail.tags);
         detail.meta.forEach((meta, position) =>
           this.insert(
@@ -346,6 +360,8 @@ export class PortfolioRepository {
               position,
               quote_first: section.quoteFirst === undefined ? null : Number(section.quoteFirst),
               paragraphs: JSON.stringify(section.paragraphs || []),
+              gallery: JSON.stringify(section.gallery || []),
+              content_order: JSON.stringify(section.contentOrder || ['slider', 'editor']),
             },
           );
           section.subsections?.forEach((sub, position) =>

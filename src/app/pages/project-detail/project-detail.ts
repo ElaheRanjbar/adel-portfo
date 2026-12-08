@@ -1,3 +1,5 @@
+import { sectionOrder } from '../../../../shared/portfolio-content';
+import { CaseSection } from '../../core/portfolio.models';
 import { RichContent } from '../../shared/rich-content/rich-content';
 import { Icon } from '../../shared/icon/icon';
 import {
@@ -9,6 +11,8 @@ import {
   afterNextRender,
   DestroyRef,
   ElementRef,
+  viewChild,
+  afterEveryRender,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -27,8 +31,12 @@ import { SiteFooter } from '../../shared/site-footer/site-footer';
 })
 export class ProjectDetail {
   readonly store = inject(PortfolioStore);
+  readonly sectionOrder = sectionOrder;
   readonly activeSection = signal('challenge');
-  readonly activeSlide = signal(0);
+  readonly activeSlides = signal<Record<string, number>>({});
+  readonly expandedImage = signal<{ src: string; caption: string } | null>(null);
+  readonly imageDialog = viewChild.required<ElementRef<HTMLDialogElement>>('imageDialog');
+  private previousOverflow: string | undefined;
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -39,8 +47,54 @@ export class ProjectDetail {
     const projects = this.store.data().detailedCaseStudies;
     return projects[this.params().get('id') || 'case-1'];
   });
-  readonly gallerySlides = computed(() => this.project()?.gallery?.filter((slide) => !!slide.image) || []);
+  gallerySlides(section: CaseSection) {
+    return section.gallery?.filter((slide) => !!slide.image) || [];
+  }
+  slideIndex(section: CaseSection) {
+    return this.activeSlides()[section.id] || 0;
+  }
+  setSlide(section: CaseSection, index: number) {
+    this.activeSlides.update((slides) => ({ ...slides, [section.id]: index }));
+  }
+  openImage(event: Event): void {
+    const image = event.target;
+    if (
+      !(image instanceof HTMLImageElement) ||
+      !image.closest('.detail-hero-image-box, .detail-content')
+    )
+      return;
+    if (image.closest('a')) return;
+    event.preventDefault();
+    const caption = image.closest('figure')?.querySelector('figcaption')?.textContent || image.alt;
+    this.expandedImage.set({ src: image.currentSrc || image.src, caption });
+    this.previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    this.imageDialog().nativeElement.showModal();
+  }
+  closeImage(): void {
+    this.imageDialog().nativeElement.close();
+    this.restoreScrolling();
+  }
+  restoreScrolling(): void {
+    if (this.previousOverflow === undefined) return;
+    document.documentElement.style.overflow = this.previousOverflow;
+    this.previousOverflow = undefined;
+  }
   constructor() {
+    this.destroyRef.onDestroy(() => this.restoreScrolling());
+    afterEveryRender(() => {
+      this.element.nativeElement
+        .querySelectorAll('main .detail-hero-image-box img, main .detail-content img')
+        .forEach((image) => {
+          if (image.closest('a')) return;
+          image.setAttribute('tabindex', '0');
+          image.setAttribute('role', 'button');
+          image.setAttribute(
+            'aria-label',
+            `Enlarge image: ${image.getAttribute('alt') || 'Case study'}`,
+          );
+        });
+    });
     effect(() => this.activeSection.set(this.project()?.sections[0]?.id || ''));
     afterNextRender(() => {
       const update = () => {
@@ -74,8 +128,8 @@ export class ProjectDetail {
       });
     });
   }
-  slideBy(offset: number): void {
-    const count = this.gallerySlides().length;
-    if (count) this.activeSlide.update((index) => (index + offset + count) % count);
+  slideBy(section: CaseSection, offset: number): void {
+    const count = this.gallerySlides(section).length;
+    if (count) this.setSlide(section, (this.slideIndex(section) + offset + count) % count);
   }
 }

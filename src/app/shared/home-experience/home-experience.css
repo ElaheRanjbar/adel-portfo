@@ -50,9 +50,9 @@
   margin-bottom: 6px;
 }
 .cv-action p {
-  color: #a5a5aa;
+  color: #c4c5c9;
   font-size: 16px;
-  line-height: 1.3;
+  line-height: 1.5;
 }
 .cv-action .btn-outline {
   font-size: 16px;
@@ -64,6 +64,7 @@
   }
   .period-badge {
     font-size: 16px;
+    color: #c4c5c9;
   }
 }
 @media (max-width: 760px) {

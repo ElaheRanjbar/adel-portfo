@@ -1,3 +1,4 @@
+import { normalizeSocialLink, migrateCaseSections } from '../../shared/portfolio-content';
 import { z } from 'zod';
 import { BadRequestException } from '@nestjs/common';
 import type { PortfolioData } from '../../shared/portfolio.models';
@@ -44,8 +45,31 @@ const next = object({
   link: url,
   description: text.optional(),
 });
+const contentBlock = z.discriminatedUnion('type', [
+  object({
+    id,
+    type: z.literal('image'),
+    image: url,
+    note: text,
+    width: z.enum(['full', 'wide', 'half']),
+  }),
+  object({
+    id,
+    type: z.literal('grid'),
+    columns: z.union([z.literal(2), z.literal(3)]),
+    images: list(object({ image: url, note: text })),
+  }),
+  object({ id, type: z.literal('text'), title: text, text }),
+]);
 export const sectionSchema = object({
+  contentOrder: z
+    .array(z.enum(['editor', 'slider']))
+    .length(2)
+    .refine((parts) => new Set(parts).size === 2, 'Include editor and slider exactly once.')
+    .optional(),
   id,
+  gallery: list(object({ image: url, caption: text.optional() })).optional(),
+  contentBlocks: list(contentBlock).optional(),
   title: text,
   navTitle: short.optional(),
   html: rich.optional(),
@@ -56,11 +80,6 @@ export const sectionSchema = object({
     object({ heading: text, text, image: url, caption: text.optional() }),
   ).optional(),
 });
-const contentBlock = z.discriminatedUnion('type', [
-  object({ id, type: z.literal('image'), image: url, note: text, width: z.enum(['full', 'wide', 'half']) }),
-  object({ id, type: z.literal('grid'), columns: z.union([z.literal(2), z.literal(3)]), images: list(object({ image: url, note: text })) }),
-  object({ id, type: z.literal('text'), title: text, text }),
-]);
 export const caseSchema = object({
   tags: tagIds,
   title: text,
@@ -140,7 +159,7 @@ export const portfolioSchema = object({
     socials: list(
       object({
         label: short,
-        link: url,
+        link: z.string().transform(normalizeSocialLink).pipe(url),
         image: url.optional(),
         icon: z.enum(['', 'email', 'linkedin', 'telegram', 'dribbble', 'link']).optional(),
       }),
@@ -227,5 +246,6 @@ export function validatePortfolio(input: unknown): PortfolioData {
       `Section IDs in ${key}`,
     );
   }
+  for (const detail of Object.values(data.detailedCaseStudies)) migrateCaseSections(detail);
   return data;
 }

@@ -10,7 +10,13 @@ export interface ProjectCard {
   detailUrl?: string;
 }
 
+export type CaseSectionPart = 'editor' | 'slider';
+
 export interface CaseSection {
+  contentOrder?: CaseSectionPart[];
+  gallery?: { image: string; caption?: string }[];
+  /** Legacy input only; converted into editor HTML on load. */
+  contentBlocks?: CaseContentBlock[];
   html?: string;
   id: string;
   title: string;
@@ -28,6 +34,7 @@ export interface CaseStudy {
   leadSummary: string;
   heroImage: string;
   gallery?: { image: string; caption?: string }[];
+  /** Legacy input only; converted into editor HTML on load. */
   contentBlocks?: CaseContentBlock[];
   meta: { label: string; value: string }[];
   sections: CaseSection[];

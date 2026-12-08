@@ -1,6 +1,7 @@
 export type {
   ProjectCard,
   CaseSection,
+  CaseSectionPart,
   CaseContentBlock,
   CaseStudy,
   PortfolioData,

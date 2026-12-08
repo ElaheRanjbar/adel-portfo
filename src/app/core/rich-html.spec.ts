@@ -22,6 +22,22 @@ describe('Case study HTML', () => {
       expect(html).not.toContain(forbidden);
   });
 
+  it('preserves selected text colors through editing, storage and public rendering', async () => {
+    const rich = TestBed.inject(RichHtml);
+    const source =
+      '<p><span style="color:#397bff">Blue</span> <span style="color:hsl(0,75%,60%)">Red</span></p>';
+    for (const html of [rich.storage(source), rich.view(source), await rich.editable(source)]) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const spans = doc.querySelectorAll('span');
+      expect(spans[0].style.color).toBe('rgb(57, 123, 255)');
+      expect(spans[1].style.color).not.toBe('');
+    }
+    const unsafe = rich.sanitize(
+      '<span style="color:var(--injected);position:fixed;background:url(https://example.com)">Text</span>',
+    );
+    expect(unsafe).not.toContain('style=');
+  });
+
   it('stores stable asset references and rehydrates images and downloadable attachments', async () => {
     const media = TestBed.inject(MediaUrlResolver);
     vi.spyOn(media, 'reference').mockImplementation((url) => url.replace('blob:local-', 'asset:'));

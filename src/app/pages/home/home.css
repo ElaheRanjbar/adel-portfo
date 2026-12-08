@@ -36,6 +36,7 @@
 .hero p {
   font-size: 16px;
   margin-bottom: 28px;
+  color: #c4c5c9;
 }
 .hero-actions {
   --hero-button-bg: #fff;
@@ -90,6 +91,7 @@
   align-items: center;
   gap: 16px;
   font-size: 16px;
+  color: #c4c5c9;
 }
 .partner-logo app-icon {
   color: var(--accent-blue);
@@ -159,6 +161,7 @@
   }
   .hero p {
     font-size: 16px;
+    color: #c4c5c9;
   }
   .hero-actions {
     flex-direction: column;
@@ -180,6 +183,7 @@
   }
   .partner-logo {
     font-size: 16px;
+    color: #c4c5c9;
   }
   .projects-section {
     margin-bottom: 80px;

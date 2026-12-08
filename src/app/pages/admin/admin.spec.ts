@@ -33,6 +33,46 @@ describe('Portfolio content management', () => {
   });
   afterEach(() => localStorage.clear());
 
+  it('collapses section editors, opens new sections and persists editor/slider order', async () => {
+    const harness = await RouterTestingHarness.create();
+    const admin = await harness.navigateByUrl('/admin/projects', Admin);
+    const root = harness.routeNativeElement!;
+    const detail = admin.currentDetail!;
+    expect(root.querySelectorAll('.section-accordion-body').length).toBe(0);
+    const toggle = root.querySelector('.section-toggle') as HTMLButtonElement;
+    toggle.click();
+    harness.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelectorAll('.section-accordion-body').length).toBe(1);
+    admin.addSection(detail);
+    harness.detectChanges();
+    const created = detail.sections.at(-1)!;
+    expect(admin.expandedSection()).toBe(created);
+    expect(root.querySelectorAll('.section-accordion-body').length).toBe(1);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(root.textContent).not.toContain('Section canvas');
+    const parts = () =>
+      Array.from(root.querySelectorAll('[data-section-part]')).map((part) =>
+        part.getAttribute('data-section-part'),
+      );
+    expect(parts()).toEqual(['editor', 'slider']);
+    (root.querySelector('[aria-label="Move slider up"]') as HTMLButtonElement).click();
+    harness.detectChanges();
+    expect(parts()).toEqual(['slider', 'editor']);
+    created.id = 'updated-anchor';
+    harness.detectChanges();
+    expect(admin.expandedSection()).toBe(created);
+    await admin.savePage('projects');
+    const stored =
+      TestBed.inject(PortfolioStore).data().detailedCaseStudies[admin.currentProject!.id];
+    expect(stored.sections.at(-1)!.contentOrder).toEqual(['slider', 'editor']);
+    harness.detectChanges();
+    expect(root.querySelectorAll('.section-accordion-body').length).toBe(1);
+    admin.toggleSection(admin.expandedSection()!);
+    harness.detectChanges();
+    expect(root.querySelectorAll('.section-accordion-body').length).toBe(0);
+  });
+
   it('opens Persian field help from an English editor without changing the draft', async () => {
     const harness = await RouterTestingHarness.create();
     const admin = await harness.navigateByUrl('/admin/hero', Admin);

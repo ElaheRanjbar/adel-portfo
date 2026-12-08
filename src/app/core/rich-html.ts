@@ -1,3 +1,5 @@
+import { sectionHtml } from '../../../shared/portfolio-content';
+import { TEXT_COLOR } from '../../../shared/text-color';
 import { Injectable, inject } from '@angular/core';
 import DOMPurify from 'dompurify';
 import { MediaUrlResolver } from './media-url-resolver';
@@ -15,13 +17,14 @@ export class RichHtml {
         /^(?:(?:https?|mailto|tel|blob|asset):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
     });
     const doc = new DOMParser().parseFromString(clean, 'text/html');
-    // Keep editor alignment and image/table sizing, without arbitrary CSS.
+    // Keep editor text colors, alignment and media sizing, without arbitrary CSS.
     for (const element of doc.body.querySelectorAll<HTMLElement>('[style]')) {
       const style = element.style;
       const allowed: [string, string][] = [];
       for (const name of Array.from(style)) {
         const value = style.getPropertyValue(name).trim();
         if (
+          (name === 'color' && TEXT_COLOR.test(value)) ||
           (name === 'text-align' && /^(left|right|center|justify|start|end)$/.test(value)) ||
           (['width', 'height', 'max-width', 'margin-left', 'margin-right'].includes(name) &&
             /^(auto|0|\d+(?:\.\d+)?(?:px|%|em|rem))$/.test(value)) ||
@@ -54,30 +57,7 @@ export class RichHtml {
   }
 
   section(section: CaseSection): string {
-    if (section.html !== undefined) return section.html;
-    const escape = (text: string) => {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML.replace(/\n/g, '<br>');
-    };
-    const quote = section.quote ? `<blockquote><p>${escape(section.quote)}</p></blockquote>` : '';
-    return [
-      section.quoteFirst ? quote : '',
-      ...(section.paragraphs || []).map((text) => `<p>${escape(text)}</p>`),
-      !section.quoteFirst ? quote : '',
-      ...(section.subsections || []).map((sub) => {
-        const img = document.createElement('img');
-        img.setAttribute('src', sub.image);
-        img.setAttribute('alt', sub.heading || section.title);
-        return [
-          sub.heading ? `<h3>${escape(sub.heading)}</h3>` : '',
-          sub.text ? `<p>${escape(sub.text)}</p>` : '',
-          sub.image
-            ? `<figure class="image">${img.outerHTML}${sub.caption ? `<figcaption>${escape(sub.caption)}</figcaption>` : ''}</figure>`
-            : '',
-        ].join('');
-      }),
-    ].join('');
+    return sectionHtml(section);
   }
 
   private rewrite(html: string, resolve: (url: string) => string): string {
