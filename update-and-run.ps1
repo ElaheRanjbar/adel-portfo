@@ -18,7 +18,7 @@ if (-not $nodeIsSupported) {
   }
 
   Write-Host 'Installing Node.js 24 with WinGet...'
-  & $winget.Source install --id OpenJS.NodeJS.24 --exact --silent --accept-source-agreements --accept-package-agreements
+  & $winget.Source install --id OpenJS.NodeJS.24 --exact --source winget --silent --accept-source-agreements --accept-package-agreements
   if ($LASTEXITCODE -ne 0) { throw 'WinGet could not install Node.js 24.' }
 
   $nodeInstallDir = Join-Path $env:ProgramFiles 'nodejs'
