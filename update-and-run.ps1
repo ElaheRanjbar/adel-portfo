@@ -4,16 +4,42 @@ $repoUrl = 'https://github.com/ElaheRanjbar/adel-portfo.git'
 $repoRoot = $PSScriptRoot
 Set-Location $repoRoot
 
+$nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
+$nodeVersionOutput = if ($nodeCommand) { (& $nodeCommand.Source --version 2>$null).Trim() } else { '' }
+$nodeVersionMatch = [regex]::Match($nodeVersionOutput, '^v?(\d+)\.(\d+)\.(\d+)')
+$nodeIsSupported = $nodeVersionMatch.Success -and
+  [int]$nodeVersionMatch.Groups[1].Value -eq 24 -and
+  [int]$nodeVersionMatch.Groups[2].Value -ge 18
+
+if (-not $nodeIsSupported) {
+  $winget = Get-Command winget -ErrorAction SilentlyContinue
+  if (-not $winget) {
+    throw 'Node.js 24.18+ is missing and WinGet was not found. Install App Installer (WinGet), then run this script again.'
+  }
+
+  Write-Host 'Installing Node.js 24 with WinGet...'
+  & $winget.Source install --id OpenJS.NodeJS.24 --exact --silent --accept-source-agreements --accept-package-agreements
+  if ($LASTEXITCODE -ne 0) { throw 'WinGet could not install Node.js 24.' }
+
+  $nodeInstallDir = Join-Path $env:ProgramFiles 'nodejs'
+  $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+  $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+  $env:Path = (@($nodeInstallDir, $machinePath, $userPath) | Where-Object { $_ }) -join ';'
+
+  $nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
+  $nodeVersionOutput = if ($nodeCommand) { (& $nodeCommand.Source --version 2>$null).Trim() } else { '' }
+  $nodeVersionMatch = [regex]::Match($nodeVersionOutput, '^v?(\d+)\.(\d+)\.(\d+)')
+  if (-not ($nodeVersionMatch.Success -and [int]$nodeVersionMatch.Groups[1].Value -eq 24 -and [int]$nodeVersionMatch.Groups[2].Value -ge 18)) {
+    throw 'Node.js installation finished, but Node.js 24.18+ is not available in this PowerShell session. Close and reopen PowerShell, then rerun this script.'
+  }
+}
+
+Write-Host "Using Node.js $nodeVersionOutput."
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
   throw 'Git was not found. Install Git for Windows and run this script again.'
 }
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-  throw 'npm was not found. Install Node.js 24.18+ and run this script again.'
-}
-
-$nodeVersion = (node --version).TrimStart('v').Split('.')
-if ([int]$nodeVersion[0] -ne 24 -or [int]$nodeVersion[1] -lt 18) {
-  throw 'This project requires Node.js 24.18 or newer in the Node 24 release line.'
+  throw 'npm was not found after installing Node.js 24. Install Node.js with npm enabled, then run this script again.'
 }
 
 $branch = (git branch --show-current).Trim()
