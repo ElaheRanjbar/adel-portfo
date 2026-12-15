@@ -206,13 +206,6 @@
     top: calc(164px + var(--index) * 8px);
   }
 }
-@media (max-height: 740px) and (max-width: 760px) {
-  .stacking-card-wrapper {
-    position: relative;
-    top: auto;
-  }
-}
-
 /* Rebuild the portrait backdrop beneath the cutouts for the separate SVG badges. */
 .original-portrait {
   position: relative;
