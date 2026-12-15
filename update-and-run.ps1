@@ -1,45 +1,63 @@
 $ErrorActionPreference = 'Stop'
 
+# Project configuration
+$NodeVersion = '24.18.0'
+$ProjectRoot = $PSScriptRoot
 $repoUrl = 'https://github.com/ElaheRanjbar/adel-portfo.git'
-$repoRoot = $PSScriptRoot
-Set-Location $repoRoot
+Write-Host "`n========== Portfolio Launcher ==========" -ForegroundColor Cyan
 
-$nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
-$nodeVersionOutput = if ($nodeCommand) { (& $nodeCommand.Source --version 2>$null).Trim() } else { '' }
-$nodeVersionMatch = [regex]::Match($nodeVersionOutput, '^v?(\d+)\.(\d+)\.(\d+)')
-$nodeIsSupported = $nodeVersionMatch.Success -and
-  [int]$nodeVersionMatch.Groups[1].Value -eq 24 -and
-  [int]$nodeVersionMatch.Groups[2].Value -ge 18
-
-if (-not $nodeIsSupported) {
-  $winget = Get-Command winget -ErrorAction SilentlyContinue
-  if (-not $winget) {
-    throw 'Node.js 24.18+ is missing and WinGet was not found. Install App Installer (WinGet), then run this script again.'
-  }
-
-  Write-Host 'Installing Node.js 24 with WinGet...'
-  & $winget.Source install --id OpenJS.NodeJS.24 --exact --source winget --silent --accept-source-agreements --accept-package-agreements
-  if ($LASTEXITCODE -ne 0) { throw 'WinGet could not install Node.js 24.' }
-
-  $nodeInstallDir = Join-Path $env:ProgramFiles 'nodejs'
-  $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
-  $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-  $env:Path = (@($nodeInstallDir, $machinePath, $userPath) | Where-Object { $_ }) -join ';'
-
-  $nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
-  $nodeVersionOutput = if ($nodeCommand) { (& $nodeCommand.Source --version 2>$null).Trim() } else { '' }
-  $nodeVersionMatch = [regex]::Match($nodeVersionOutput, '^v?(\d+)\.(\d+)\.(\d+)')
-  if (-not ($nodeVersionMatch.Success -and [int]$nodeVersionMatch.Groups[1].Value -eq 24 -and [int]$nodeVersionMatch.Groups[2].Value -ge 18)) {
-    throw 'Node.js installation finished, but Node.js 24.18+ is not available in this PowerShell session. Close and reopen PowerShell, then rerun this script.'
-  }
+# 1. Check NVM
+if (-not $env:NVM_HOME) {
+  throw 'NVM_HOME is not configured. Configure NVM for Windows, then run this script again.'
+}
+if (-not (Get-Command nvm -ErrorAction SilentlyContinue)) {
+  throw 'NVM was not found in PATH. Reopen PowerShell after installing NVM for Windows.'
 }
 
-Write-Host "Using Node.js $nodeVersionOutput."
+$NodeHome = Join-Path $env:NVM_HOME "installs\v$NodeVersion"
+$NodeExe = Join-Path $NodeHome 'node.exe'
+$NpmCmd = Join-Path $NodeHome 'npm.cmd'
+
+# 2. Install the pinned Node version when it is missing
+if (-not (Test-Path $NodeExe)) {
+  Write-Host "Node $NodeVersion is not installed." -ForegroundColor Yellow
+  Write-Host "Installing Node $NodeVersion..."
+  & nvm install $NodeVersion
+  if ($LASTEXITCODE -ne 0) { throw 'Node installation failed.' }
+}
+
+if (-not (Test-Path $NodeExe)) {
+  throw "Node $NodeVersion was installed, but node.exe was not found at $NodeExe. Check the NVM_HOME installation layout."
+}
+
+# 3. Switch NVM version
+Write-Host "`nSwitching to Node $NodeVersion..." -ForegroundColor Cyan
+& nvm use $NodeVersion
+if ($LASTEXITCODE -ne 0) { throw 'NVM switch failed.' }
+
+# 4. Force the pinned Node path for this process
+$ShimPath = Join-Path $env:NVM_HOME '.nodejs'
+$env:Path = "$NodeHome;$ShimPath;$env:Path"
+
+# 5. Verify the exact Node version and npm
+$ActualVersion = (& $NodeExe -v).Trim()
+Write-Host "`nActive Node version: $ActualVersion" -ForegroundColor Green
+if ($ActualVersion -ne "v$NodeVersion") {
+  throw "Incorrect Node version. Expected v$NodeVersion; actual $ActualVersion."
+}
+if (-not (Test-Path $NpmCmd)) {
+  throw "npm.cmd was not found in the Node installation at $NpmCmd."
+}
+
+# 6. Check project
+Set-Location $ProjectRoot
+if (-not (Test-Path (Join-Path $ProjectRoot 'package.json'))) {
+  throw 'package.json was not found in the project root.'
+}
+$repoRoot = $ProjectRoot
+
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
   throw 'Git was not found. Install Git for Windows and run this script again.'
-}
-if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-  throw 'npm was not found after installing Node.js 24. Install Node.js with npm enabled, then run this script again.'
 }
 
 $branch = (git branch --show-current).Trim()
@@ -75,13 +93,13 @@ git pull --ff-only $repoUrl $branch
 if ($LASTEXITCODE -ne 0) { throw 'Git pull failed; resolve the Git error before starting the app.' }
 
 Write-Host 'Installing frontend dependencies...'
-npm ci
+& $NpmCmd ci
 if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed.' }
 
 Write-Host 'Installing backend dependencies and preserving local configuration...'
-npm run setup
+& $NpmCmd run setup
 if ($LASTEXITCODE -ne 0) { throw 'Project setup failed.' }
 
 Write-Host 'Starting the backend and frontend. Press Ctrl+C to stop both.'
-npm run dev
+& $NpmCmd run dev
 if ($LASTEXITCODE -ne 0) { throw 'The frontend or backend stopped with an error.' }
